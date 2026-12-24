@@ -7,7 +7,7 @@
 <!-- HelpDesk 3.14.0. Одна страница без сервера, три дела:
      1) единый QR-код (адрес#c=item15): человек выбирает мессенджер, и в нём открывается полка или товар;
      2) кнопка бота «Сканировать» (адрес?s=vk, tg, tgk или max): включает камеру и возвращает код в этот мессенджер;
-     3) мини-приложение VK (адрес#g123): камера самого VK, код уходит боту без перехода по ссылке.
+     3) мини-приложение VK (адрес#g123, с кодом — #g123&c=item15): код уходит боту сам, без сообщения человека.
      Ссылки на ботов подставляет сервер HelpDesk: сохраняйте страницу из программы («Склад» → «QR-коды» → ⚙).
      Ключей и данных склада здесь нет. Код стоит после «#»: браузер не передаёт его сайту. Кто сканировал, боту
      сообщает сам мессенджер, а права бот проверяет у себя, — поэтому страницу можно выкладывать открыто. -->
@@ -106,6 +106,7 @@
 <script>
 const BOTS = [{"title": "VK", "link": "https://vk.me/club230040671?ref="}];
 const $ = id => document.getElementById(id);
+const sent = (location.hash.match(/&c=([\w-]{1,64})$/) || [])[1];      // код с единой наклейки: сканировать уже не нужно
 const group = Number((location.hash.match(/g(\d+)/) || [])[1] || new URLSearchParams(location.search).get("vk_group_id") || 0);
 
 function show(state, title, text, again, link) {
@@ -123,6 +124,29 @@ function codeOf(raw) {
   return m ? m[1] : raw.trim();
 }
 
+// Отдать код боту от имени человека: так умеет только мини-приложение, добавленное в сообщество.
+async function send(code) {
+  try {
+    await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: { code } });
+    show("ok", "Готово", "Ответ уже в чате с ботом.", true, "https://vk.me/club" + group);
+    if (!sent) setTimeout(() => vkBridge.send("VKWebAppClose", { status: "success" }).catch(() => {}), 500);
+  } catch (e) {
+    // приложение не добавлено в сообщество: код всё равно откроется — ссылкой, как с обычной камеры
+    if (/^[\w-]{1,64}$/.test(code)) vk({ link: "https://vk.me/club" + group + "?ref=" }, code);
+    else show("bad", "Код не отправился", "Напишите его боту: " + code, true);
+  }
+}
+
+// Приложение открыли само по себе, не из чата: это администратор — помочь добавить его в сообщество.
+function install() {
+  show("", "Сканер склада", "Сотрудники открывают его кнопкой «Сканировать» в чате с ботом. Администратору: добавьте приложение в " +
+       "сообщество бота, иначе сканы не дойдут.", true);
+  $("again").textContent = "Добавить в сообщество";
+  $("again").onclick = () => vkBridge.send("VKWebAppAddToCommunity")
+    .then(r => show("ok", "Добавлено", "Номер сообщества: " + r.group_id + ". Проверьте «Сканировать» в чате с ботом."))
+    .catch(() => show("bad", "Не добавлено", "Включите в настройках приложения запуск из сообщества и откройте его в приложении VK.", true));
+}
+
 async function scan() {
   show("", "Открываю камеру…", "Наведите её на код полки, товара или категории.");
   const failed = () => show("", "Камера не открылась", "Разрешите доступ к ней и попробуйте ещё раз. На компьютере сканер не " +
@@ -138,16 +162,7 @@ async function scan() {
   }
   if (!raw) return show("bad", "Код не прочитался", "Поднесите телефон ближе и попробуйте ещё раз.", true);
   const code = codeOf(raw).slice(0, 200);
-  if (!group) return show("bad", "Откройте сканер из чата", "Нажмите «Сканировать» в сообщениях бота склада.", false);
-  try {
-    await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: { code } });
-    show("ok", "Готово", "Ответ уже в чате с ботом.", true);
-    setTimeout(() => vkBridge.send("VKWebAppClose", { status: "success" }).catch(() => {}), 500);
-  } catch (e) {
-    // приложение не добавлено в сообщество: код всё равно откроется — ссылкой, как с обычной камеры
-    if (/^[\w-]{1,64}$/.test(code)) show("ok", "Код прочитан", code, true, "https://vk.me/club" + group + "?ref=" + code);
-    else show("bad", "Код не отправился", "Напишите его боту: " + code, true);
-  }
+  send(code);
 }
 
 // ── камера самой страницы: кнопка «Сканировать» в боте ──
@@ -216,10 +231,33 @@ function found(raw) {
   if (from === "tgk" && app) return app.sendData(code);      // Telegram сам закроет страницу
   $("photo").hidden = true;
   if (!bot) return choose(code);
+  if (from === "vk") return vk(bot, code);
   const link = bot.link + code;
-  show("ok", "Код прочитан", from === "vk" ? "Вернитесь в чат и отправьте боту любое сообщение — карточка откроется." :
-       "Вернитесь в чат и нажмите «Начать», если мессенджер попросит.", true, link);
+  show("ok", "Код прочитан", "Вернитесь в чат и нажмите «Начать», если мессенджер попросит.", true, link);
   if (from === "tg" && app) { app.openTelegramLink(link); app.close(); } else location.href = link;
+}
+
+// VK сам по ссылке код боту не отдаёт — только вместе с новым сообщением человека. Есть мини-приложение — код отправит оно.
+// Нет — кнопка открывает чат и заодно копирует код: в чате нажать «Открыть скан», а не сработает — вставить и отправить.
+function vk(bot, code) {
+  const link = bot.link + code;
+  if (bot.app) return void (location.href = "https://vk.com/app" + bot.app + "#g" + bot.link.match(/club(\d+)/)[1] + "&c=" + code);
+  $("bots").hidden = true;
+  show("ok", "Код прочитан: " + code, "Осталось два шага: нажмите кнопку ниже, а в чате — «✅ Открыть скан» под полем ввода. Нет такой " +
+       "кнопки или карточка не открылась — вставьте скопированный код в сообщение и отправьте.", !!from, link);
+  $("open").textContent = "Скопировать и открыть чат";
+  $("open").onclick = () => copy("Склад " + code);
+}
+
+// Копируем сразу, без ожидания: страница вот-вот уйдёт на задний план. Второй способ — для старых телефонов.
+function copy(text) {
+  const t = document.createElement("textarea");
+  t.value = text;
+  document.body.append(t);
+  t.select();
+  try { document.execCommand("copy"); } catch (e) { /* останется код на экране */ }
+  t.remove();
+  if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
 }
 
 // В Telegram есть свой сканер — он быстрее и не спрашивает разрешений. На компьютере и в старых версиях его нет.
@@ -254,7 +292,10 @@ function choose(code) {
     a.href = b.link + code;
     a.textContent = b.title;
     a.className = n ? "other" : "";
-    a.onclick = () => { try { localStorage.setItem("bot", b.title); } catch (e) { /* не запомнится */ } };
+    a.onclick = e => {
+      try { localStorage.setItem("bot", b.title); } catch (err) { /* не запомнится */ }
+      if (b.title === "VK") { e.preventDefault(); vk(b, code); }
+    };
     return a;
   }));
 }
@@ -269,7 +310,7 @@ if (code) {
 } else {
   $("again").onclick = scan;
   vkBridge.send("VKWebAppInit").catch(() => {});
-  scan();
+  if (sent) send(sent); else if (group) scan(); else install();
 }
 </script>
 </body>
