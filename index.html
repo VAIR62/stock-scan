@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Сканер склада</title>
-<!-- HelpDesk 3.14.0. Одна страница без сервера, три дела:
+<!-- HelpDesk 3.15.1. Одна страница без сервера, четыре дела:
      1) единый QR-код (адрес#c=item15): человек выбирает мессенджер, и в нём открывается полка или товар;
      2) кнопка бота «Сканировать» (адрес?s=vk, tg, tgk или max): включает камеру и возвращает код в этот мессенджер;
-     3) мини-приложение VK (адрес#g123, с кодом — #g123&c=item15): код уходит боту сам, без сообщения человека.
+     3) мини-приложение VK (адрес#g123, с кодом — #g123&c=item15): код уходит боту сам, без сообщения человека;
+     4) оно же (адрес#g123-app или из меню сообщества) — весь склад на экранах: те же команды, что у бота (3.15.0).
      Ссылки на ботов подставляет сервер HelpDesk: сохраняйте страницу из программы («Склад» → «QR-коды» → ⚙).
      Ключей и данных склада здесь нет. Код стоит после «#»: браузер не передаёт его сайту. Кто сканировал, боту
      сообщает сам мессенджер, а права бот проверяет у себя, — поэтому страницу можно выкладывать открыто. -->
@@ -30,8 +31,47 @@
   #cam video { width:100%; height:100%; object-fit:cover }
   #cam::after { content:""; position:absolute; inset:17%; border:3px solid #fff; border-radius:18px; box-shadow:0 0 0 999px #0006 }
   main.live svg { display:none }
-  label { display:block; margin-top:14px; color:var(--muted); font-size:15px; text-decoration:underline; cursor:pointer }
+  label { display:block; -webkit-tap-highlight-color:transparent; margin-top:14px; color:var(--muted); font-size:15px; text-decoration:underline; cursor:pointer }
+  label.main { padding:14px; border-radius:12px; background:var(--accent); color:#fff; font-weight:600; text-decoration:none; font-size:16px }
+  label.main ~ button { margin-top:10px; background:var(--line) }
+  main { word-break:break-word; -webkit-text-size-adjust:100% }
   [hidden] { display:none !important }
+  /* ── приложение «Склад» (3.15.0) ── */
+  body.app { display:block; padding:0; background:var(--bg) }
+  #app { max-width:560px; margin:0 auto; -webkit-text-size-adjust:100%; word-break:break-word; padding:0 14px calc(96px + env(safe-area-inset-bottom)) }
+  /* два быстрых нажатия на «+» iPhone принял бы за просьбу увеличить страницу */
+  #app button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; width:auto; margin:0; font-weight:500; background:var(--line); color:var(--text) }
+  #app header { position:sticky; top:0; z-index:2; margin:0 -14px; background:var(--bg);
+                padding:env(safe-area-inset-top) 14px 10px }      /* отступ — под часы и вырез iPhone, и при прокрутке тоже */
+  /* справа наверху VK рисует свои кнопки «…» и «×» — там ничего не ставим */
+  #top { display:flex; align-items:center; height:52px; padding-right:100px; font-size:20px; font-weight:700 }
+  #app #back { padding:6px 14px 8px 0; font-size:30px; line-height:1; background:none }
+  #app input { width:100%; padding:12px 14px; font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line);
+               border-radius:12px; outline:none; -webkit-appearance:none }
+  #app input:focus { border-color:var(--accent) }
+  #wait { position:absolute; left:0; bottom:0; width:100%; height:2px; overflow:hidden; visibility:hidden }
+  #wait::after { content:""; display:block; width:35%; height:100%; background:var(--accent); animation:run 1s linear infinite }
+  @keyframes run { from { transform:translateX(-100%) } to { transform:translateX(300%) } }
+  .busy #wait { visibility:visible } .busy #view { opacity:.55; pointer-events:none }
+  #view section { padding:16px; margin-bottom:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow-wrap:anywhere }
+  #view p { margin:0; min-height:.6em; color:var(--text) } #view p:first-child { font-size:18px }
+  #view .note { padding:12px 16px; border-radius:12px; margin-bottom:12px; background:#22c55e22 } #view .note.bad { background:#ef444426 }
+  #view .row { display:flex; gap:8px; margin-bottom:8px } #view .row button { flex:1; min-width:0; min-height:48px; padding:10px 12px }
+  #view button.positive { background:#16a34a; color:#fff } #view button.negative { background:#dc2626; color:#fff }
+  #view button.primary { background:var(--accent); color:#fff }
+  #view .list { padding:0; overflow:hidden }
+  #view .list button { display:flex; justify-content:space-between; gap:12px; width:100%; min-height:52px; padding:13px 16px; text-align:left;
+                       background:none; border-radius:0 } #view .list button + button { border-top:1px solid var(--line) }
+  #view .list span { color:var(--muted); white-space:nowrap }
+  .level { display:block; height:8px; margin:6px 0 4px; border-radius:4px; background:var(--line); overflow:hidden }
+  .level i { display:block; height:100%; border-radius:4px }
+  .step { display:flex; gap:8px; margin:10px 0 } #app .step button { width:56px; font-size:24px; line-height:1 }
+  #app .step input { flex:1; min-width:0; text-align:center; font-size:20px; font-weight:700; background:var(--bg) }
+  .ask { display:flex; gap:8px; margin-bottom:12px } #app .ask input { flex:1; min-width:0 }
+  #shoot.off, .typing #shoot { display:none }                      /* при вводе кнопка закрывала бы поле над клавиатурой */
+  #time { margin-top:14px; text-align:center; font-size:12px; color:var(--muted) }
+  #app #shoot { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:3;
+                padding:15px 28px; border-radius:28px; font-weight:600; color:#fff; background:var(--accent); box-shadow:0 6px 24px #0008; white-space:nowrap }
 </style>
 </head>
 <body>
@@ -45,7 +85,19 @@
   <a id="open" target="_blank" rel="noopener" hidden>Открыть в чате</a>
   <button id="again" hidden>Сканировать</button>
   <label id="photo" hidden>Сфотографировать код<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
+  <button id="leave" hidden>Назад к складу</button>
 </main>
+<div id="app" hidden>
+  <header>
+    <div id="top"><button id="back" aria-label="Назад" hidden>‹</button>Склад</div>
+    <form id="find" action="#"><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Поиск по складу"
+      placeholder="Найти: 285, P1102, инв. номер"></form>
+    <div id="wait"></div>
+  </header>
+  <div id="view" role="status"></div>
+  <div id="time"></div>
+  <button id="shoot">📷 Сканировать</button>
+</div>
 <script>/*! @vkontakte/vk-bridge 3.1.0, MIT, https://github.com/VKCOM/vk-bridge */
 (()=>{"use strict";let e;var t={};let n="u">typeof window,o=!!(n&&window.AndroidBridge),r=!!(n&&window.webkit?.messageHandlers?.VKWebAppClose),i=!!(n&&window.ReactNativeWebView&&"function"==typeof window.ReactNativeWebView.postMessage),a=n&&!o&&!r,d=a&&/(^\?|&)vk_platform=mobile_web(&|$)/.test(location.search),l=a?"message":"VKWebAppEvent",p=["VKWebAppInit","VKWebAppGetCommunityAuthToken","VKWebAppAddToCommunity","VKWebAppAddToHomeScreenInfo","VKWebAppClose","VKWebAppCopyText","VKWebAppCreateHash","VKWebAppGetUserInfo","VKWebAppSetLocation","VKWebAppSendToClient","VKWebAppGetClientVersion","VKWebAppGetPhoneNumber","VKWebAppGetEmail","VKWebAppGetGroupInfo","VKWebAppGetGeodata","VKWebAppGetCommunityToken","VKWebAppGetConfig","VKWebAppGetLaunchParams","VKWebAppSetTitle","VKWebAppGetAuthToken","VKWebAppCallAPIMethod","VKWebAppJoinGroup","VKWebAppLeaveGroup","VKWebAppAllowMessagesFromGroup","VKWebAppDenyNotifications","VKWebAppAllowNotifications","VKWebAppOpenPayForm","VKWebAppOpenApp","VKWebAppShare","VKWebAppShowWallPostBox","VKWebAppScroll","VKWebAppShowOrderBox","VKWebAppShowLeaderBoardBox","VKWebAppShowInviteBox","VKWebAppShowRequestBox","VKWebAppAddToFavorites","VKWebAppShowStoryBox","VKWebAppStorageGet","VKWebAppStorageGetKeys","VKWebAppStorageSet","VKWebAppFlashGetInfo","VKWebAppSubscribeStoryApp","VKWebAppOpenWallPost","VKWebAppCheckAllowedScopes","VKWebAppCheckBannerAd","VKWebAppHideBannerAd","VKWebAppShowBannerAd","VKWebAppCheckNativeAds","VKWebAppShowNativeAds","VKWebAppRetargetingPixel","VKWebAppConversionHit","VKWebAppShowSubscriptionBox","VKWebAppCheckSurvey","VKWebAppShowSurvey","VKWebAppScrollTop","VKWebAppScrollTopStart","VKWebAppScrollTopStop","VKWebAppShowSlidesSheet","VKWebAppTranslate","VKWebAppRecommend","VKWebAppAddToProfile","VKWebAppGetFriends",...a&&!d?["VKWebAppResizeWindow","VKWebAppAddToMenu","VKWebAppShowInstallPushBox","VKWebAppShowCommunityWidgetPreviewBox","VKWebAppCallStart","VKWebAppCallJoin","VKWebAppCallGetStatus"]:["VKWebAppShowImages"]],s=n?window.AndroidBridge:void 0,c=r?window.webkit.messageHandlers:void 0,u=a?parent:void 0;function m(e){return"u">typeof navigator&&navigator.clipboard?.writeText?navigator.clipboard.writeText(e).catch(()=>f(e)):Promise.resolve(f(e))}function f(e){if("u"<typeof document)return;let t=document.createElement("textarea");t.value=e,t.style.position="fixed",t.style.top="0",t.style.left="0",t.style.opacity="0",document.body.appendChild(t),t.focus(),t.select();try{document.execCommand("copy")}catch{}t.remove()}let b="vk-bridge-log",x=`${b}-style`;function h(e){let t=new Date(e),n=e=>String(e).padStart(2,"0");return`${n(t.getHours())}:${n(t.getMinutes())}:${n(t.getSeconds())}.${String(t.getMilliseconds()).padStart(3,"0")}`}function g(e){return e.method.startsWith("VKWebApp")}function y(e,t){if(e.method.toLowerCase().includes(t))return!0;try{return JSON.stringify(e.data).toLowerCase().includes(t)}catch{return!1}}function w(e,t){let n=t.threshold??0,o=-1,r=0,i=0,a=!1;e.addEventListener("pointerdown",n=>{n.isPrimary&&t.onStart?.(n)!==!1&&(o=n.pointerId,r=n.clientX,i=n.clientY,a=!1,e.setPointerCapture(n.pointerId),n.preventDefault())}),e.addEventListener("pointermove",e=>{if(e.pointerId===o){if(!a){if(Math.abs(e.clientX-r)<n&&Math.abs(e.clientY-i)<n)return;a=!0}t.onMove(e,e.clientX-r,e.clientY-i)}});let d=e=>{if(e.pointerId!==o)return;o=-1;let n=a;a=!1,t.onEnd?.(n)};e.addEventListener("pointerup",d),e.addEventListener("pointercancel",d)}let v=`${b}-exec-methods`,S=function(t){var n,d;let m,f,b,x,h,g=[],y=Math.random().toString(36).substring(2,5);function w(e){g.push(e)}function v(e){return o?!!(s&&"function"==typeof s[e]):r?!!(c?.[e]&&"function"==typeof c[e].postMessage):!!a&&p.includes(e)}function S(){return r||o}function A(){return a&&window.parent!==window}function $(){return S()||A()}function W(e){if(r||o)return[...g].map(t=>t.call(null,e));let t=e?.data;if(!a||!t)return;if(i&&"string"==typeof t)try{t=JSON.parse(t)}catch{}let{type:n,data:d,frameId:l}=t;if(n){if("VKWebAppSettings"===n){m=l;return}[...g].map(e=>e({detail:{type:n,data:d}}))}}i&&/(android)/i.test(navigator.userAgent)?document.addEventListener(l,W):"u">typeof window&&"addEventListener"in window&&window.addEventListener(l,W);let V=(n=function(e,n){s?.[e]?s[e](JSON.stringify(n)):c?.[e]&&"function"==typeof c[e].postMessage?c[e].postMessage?.(n):i?window.ReactNativeWebView.postMessage(JSON.stringify({handler:e,params:n})):u&&"function"==typeof u.postMessage&&u.postMessage({handler:e,params:n,type:"vk-connect",webFrameId:m,connectVersion:t},"*")},d=(e,t)=>{f?.(e,t)},b={current:0,next(){return++this.current}},x={},h={add(e,t){let n=null!=t?t:`${b.next()}_${y}`;return x[n]=e,n},resolve(e,t,n){let o=x[e];o&&(n(t)?o.resolve(t):o.reject(t),x[e]=null)}},w(e=>{if(e.detail?.data&&"object"==typeof e.detail.data&&"request_id"in e.detail.data){let{request_id:t,...n}=e.detail.data;t&&h.resolve(t,n,e=>!("error_type"in e))}}),function(e,t={}){return new Promise((o,r)=>{let i=h.add({resolve:o,reject:r},t.request_id),a={...t,request_id:i};d?.(e,a),n(e,a)})});async function K(t){if(o||r)return v(t);if(e)return e.has(t);try{let t=await V("SetSupportedHandlers");e=new Set(t.supportedHandlers)}catch(t){e=new Set(["VKWebAppInit"])}return e.has(t)}return w(t=>{t.detail&&"SetSupportedHandlers"===t.detail.type&&(e=new Set(t.detail.data.supportedHandlers))}),{send:V,sendPromise:V,subscribe:w,unsubscribe:function(e){let t=g.indexOf(e);t>-1&&g.splice(t,1)},supports:function(e){return console.warn("bridge.supports method is deprecated. Use bridge.supportsAsync instead."),v(e)},supportsAsync:K,isWebView:S,isIframe:A,isEmbedded:$,isStandalone:function(){return!$()},__setOnSend(e){f=e}}}("3.1.0");!function(e){let t,n,o;if(!function(){try{if("u">typeof localStorage&&"1"===localStorage.getItem("vk-bridge-log"))return!0;if("u">typeof location){let e=new URLSearchParams(location.hash.replace(/^#/,""));if("1"===e.get("vk_log"))return!0;let t=new URLSearchParams(location.search);if("1"===t.get("vk_log"))return!0}}catch{}return!1}()||"u"<typeof window)return;let r=(t=[],n=(e,n)=>{t.push({id:0,dir:"out",method:String(e??""),data:n,ts:Date.now(),requestId:n?.request_id})},o=e=>{let n=e?.detail?.data;t.push({id:0,dir:"in",method:String(e?.detail?.type??""),data:n,ts:Date.now(),requestId:function(e){if(e&&"object"==typeof e&&"request_id"in e){let t=e.request_id;return null!=t?t:void 0}}(n)})},e.__setOnSend?.(n),e.subscribe(o),{pending:t,incomingListener:o,onSend:n});!function(e,t){e.__setOnSend?.(void 0),e.unsubscribe?.(t.incomingListener);let n=function(e={}){let t=e.maxSize??500,n=[],o=0,r=new Set;function i(){for(let e of r)try{e()}catch{}}return{maxSize:t,push(e){let r={id:((o+=1)>0x7fffffff&&(o=1),o),...e};n.push(r),n.length>t&&n.splice(0,n.length-t),i()},all:()=>n.slice(),filter(e){let t=e.trim().toLowerCase();return t?n.filter(e=>{if(e.method.toLowerCase().includes(t))return!0;try{return JSON.stringify(e.data).toLowerCase().includes(t)}catch{return!1}}):n.slice()},clear(){n.length=0,i()},getById:e=>n.find(t=>t.id===e)??null,serialize(e){try{return JSON.stringify(e,null,2)}catch{return JSON.stringify(e.map(e=>({...e,data:"[unserializable]"})),null,2)}},onChange:e=>(r.add(e),()=>r.delete(e))}}({maxSize:500});for(let e of t.pending)n.push({dir:e.dir,method:e.method,data:e.data,ts:e.ts,requestId:e.requestId});e.__setOnSend?.((e,t)=>{n.push({dir:"out",method:String(e??""),data:t,ts:Date.now(),requestId:t?.request_id})}),e.subscribe(e=>{let t=e?.detail?.data;n.push({dir:"in",method:String(e?.detail?.type??""),data:t,ts:Date.now(),requestId:function(e){if(e&&"object"==typeof e&&"request_id"in e){let t=e.request_id;return null!=t?t:void 0}}(t)})});let o=null;try{o=function(e,t){let n,o;if("u"<typeof document)return{show(){},hide(){}};!function(){if("u"<typeof document||document.getElementById(x))return;let e=document.createElement("style");e.id=x,e.textContent=`
 .${b}-root{all:initial;position:fixed;z-index:2147483647;right:12px;bottom:12px;
@@ -109,6 +161,12 @@ const $ = id => document.getElementById(id);
 const sent = (location.hash.match(/&c=([\w-]{1,64})$/) || [])[1];      // код с единой наклейки: сканировать уже не нужно
 const group = Number((location.hash.match(/g(\d+)/) || [])[1] || new URLSearchParams(location.search).get("vk_group_id") || 0);
 
+// Где открыто приложение VK. На iPhone непроверенное приложение VK показывает не у себя, а в Safari (m.vk.ru); там, как и на
+// компьютере, сканера VK нет — снимает камера самой страницы или обычное фото (3.15.1).
+const web = /_web$/.test(new URLSearchParams(location.search).get("vk_platform") || "");
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+let take = null;      // кому отдать прочитанный код; null — мессенджеру, из которого открыли страницу
+
 function show(state, title, text, again, link) {
   $("box").className = state;
   $("title").textContent = title;
@@ -129,7 +187,7 @@ async function send(code) {
   try {
     await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: { code } });
     show("ok", "Готово", "Ответ уже в чате с ботом.", true, "https://vk.me/club" + group);
-    if (!sent) setTimeout(() => vkBridge.send("VKWebAppClose", { status: "success" }).catch(() => {}), 500);
+    if (!sent && !web) setTimeout(() => vkBridge.send("VKWebAppClose", { status: "success" }).catch(() => {}), 500);
   } catch (e) {
     // приложение не добавлено в сообщество: код всё равно откроется — ссылкой, как с обычной камеры
     if (/^[\w-]{1,64}$/.test(code)) vk({ link: "https://vk.me/club" + group + "?ref=" }, code);
@@ -148,9 +206,13 @@ function install() {
 }
 
 async function scan() {
+  take = send;
+  if (web) return camera();
   show("", "Открываю камеру…", "Наведите её на код полки, товара или категории.");
-  const failed = () => show("", "Камера не открылась", "Разрешите доступ к ней и попробуйте ещё раз. На компьютере сканер не " +
-                            "работает — откройте чат в приложении VK на телефоне.", true);
+  const failed = () => {
+    $("photo").hidden = false;
+    show("", "Камера не открылась", "Разрешите доступ к ней и попробуйте ещё раз — или снимите код обычным фото.", true);
+  };
   const wait = setTimeout(failed, 4000);      // на компьютере VK на запрос камеры может не ответить совсем
   let raw;
   try {
@@ -190,11 +252,14 @@ function stopCamera() {
 async function camera() {
   stopCamera();
   $("photo").hidden = false;                  // камеру не дали или код не ловится — можно снять обычным фото
+  $("photo").className = "";
   show("", "Открываю камеру…", "Разрешите доступ к камере, если телефон спросит.");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } } });
   } catch (e) {
-    return show("", "Камера не открылась", "Разрешите доступ к ней или сфотографируйте код.", true);
+    $("photo").className = "main";            // внутри VK камеру странице могут не дать совсем — фото сработает всегда
+    return show("", "Сфотографируйте код", "Камера здесь не открылась. Снимите наклейку обычным фото: код прочитает сама страница, снимок " +
+                "никуда не отправляется.", !take);
   }
   const v = $("video"), mine = stream;
   v.srcObject = stream;
@@ -220,12 +285,17 @@ async function photo(e) {
   URL.revokeObjectURL(img.src);
   if (raw) return found(raw);
   stopCamera();
-  show("bad", "Код не прочитался", "Снимите его ближе и ровнее.", true);
+  $("photo").className = "main";
+  show("bad", "Код не прочитался", "Снимите его ближе и ровнее.", !take);
 }
 
 // Код прочитан — вернуть его боту, из чата которого пришли.
 function found(raw) {
   stopCamera();
+  if (take) {
+    $("photo").hidden = true;
+    return take(codeOf(raw).slice(0, 200));
+  }
   const code = codeOf(raw), bot = BOTS.find(b => b.title === TITLES[from]), app = window.Telegram && Telegram.WebApp;
   if (!/^[\w-]{1,64}$/.test(code)) return show("bad", "Это не код склада", raw.slice(0, 80), true);
   if (from === "tgk" && app) return app.sendData(code);      // Telegram сам закроет страницу
@@ -241,7 +311,8 @@ function found(raw) {
 // Нет — кнопка открывает чат и заодно копирует код: в чате нажать «Открыть скан», а не сработает — вставить и отправить.
 function vk(bot, code) {
   const link = bot.link + code;
-  if (bot.app) return void (location.href = "https://vk.com/app" + bot.app + "#g" + bot.link.match(/club(\d+)/)[1] + "&c=" + code);
+  // на iPhone приложение может открыться в Safari и спросить пароль VK — там надёжнее сразу чат
+  if (bot.app && !apple) return void (location.href = "https://vk.com/app" + bot.app + "#g" + bot.link.match(/club(\d+)/)[1] + "&c=" + code);
   $("bots").hidden = true;
   show("ok", "Код прочитан: " + code, "Осталось два шага: нажмите кнопку ниже, а в чате — «✅ Открыть скан» под полем ввода. Нет такой " +
        "кнопки или карточка не открылась — вставьте скопированный код в сообщение и отправьте.", !!from, link);
@@ -300,6 +371,189 @@ function choose(code) {
   }));
 }
 
+// ── приложение «Склад» (3.15.0) ──
+// Сервер HelpDesk из интернета не виден. Запрос идёт через VK событием сообщества, ответ сервер кладёт в хранилище этого
+// приложения у VK — своё для каждого человека, — а страница его забирает. Что показать, решает бот: у него те же команды.
+const PARTS = ["a0", "a1", "a2", "a3", "a4", "a5"];                            // столько частей пишет сервер (bot_net.APP_KEYS)
+const PAUSES = [500, 400, 500, 600, 800, 1000, 1300, 1700, 2200, 3000, 4000, 5000];      // когда заглядывать: VK даёт 1000 раз в час
+const el = (tag, cls, ...kids) => { const x = document.createElement(tag); x.className = cls || ""; x.append(...kids); return x; };
+let goBack = null, busy = false, alive = false;                                         // alive — сервер хоть раз ответил
+
+async function reply(id) {
+  for (const ms of PAUSES) {
+    await new Promise(ok => setTimeout(ok, ms));
+    const r = await vkBridge.send("VKWebAppStorageGet", { keys: PARTS }).catch(() => ({ keys: [] }));
+    // часть — «номер.всего.текст»; чужой номер — это ещё прошлый ответ
+    const got = PARTS.map(k => ((r.keys.find(x => x.key === k) || {}).value || "").replace(/&quot;/g, '"').match(/^(\w+)\.(\d+)\.([^]*)$/));
+    const all = got[0] && got[0][1] === id ? got.slice(0, got[0][2]) : [];
+    if (all.length && all.every(m => m && m[1] === id)) return JSON.parse(all.map(m => m[3]).join(""));
+  }
+  throw 0;
+}
+
+// req: c — команда кнопки, t — текст, q — количество с экрана. «Повторить» шлёт тот же номер: дважды сервер не выполнит.
+async function go(req) {
+  if (busy) return;
+  busy = true;
+  $("app").classList.add("busy");
+  const id = req.id = req.id || Math.random().toString(36).slice(2, 12), start = Date.now();
+  let sentOk = false;
+  try {
+    await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: req });
+    sentOk = true;
+    draw(await reply(id), req);
+    alive = true;
+    if (req.c !== "find") $("q").value = "";
+    $("time").textContent = "Ответ за " + ((Date.now() - start) / 1000).toFixed(1).replace(".", ",") + " с";
+  } catch (e) {
+    trouble(req, sentOk);
+  }
+  busy = false;
+  $("app").classList.remove("busy");
+}
+
+function trouble(req, sentOk) {
+  $("time").textContent = "";
+  const again = el("button", "primary", "Повторить"), home = el("button", "", "В меню");
+  again.onclick = () => go(req);
+  home.onclick = () => go({ c: "m" });
+  $("view").replaceChildren(el("section", "", el("p", "", sentOk ? "Сервер склада не ответил" : "VK не передал запрос"),
+    el("p", "", sentOk ? "Нажмите «Повторить»: если операция уже прошла, второй раз она не проведётся." +
+                       (alive ? "" : " Администратору: проверьте, что бот включён, а в менеджере сервера вписан сервисный ключ приложения.")
+                       : "Проверьте интернет. Если не помогает, приложение не добавлено в сообщество бота.")), el("div", "row", again, home));
+  scrollTo(0, 0);
+}
+
+// Строка ответа: \x02 и \x03 — жирный, «▰▰▱» — полоска запаса.
+function line(text) {
+  const m = text.match(/^(\S+) ([▰▱]+)\s+(.*)$/), p = el("p");
+  if (m) {
+    const fill = el("i"), full = m[2].split("▰").length - 1;
+    fill.style.width = full / m[2].length * 100 + "%";
+    fill.style.background = { "🔴": "var(--bad)", "🟡": "#f59e0b" }[m[1]] || "var(--ok)";
+    p.append(el("span", "level", fill));
+  }
+  (m ? m[3] : text).split(/(\x02[^\x03]*\x03?)/).forEach(x => p.append(x[0] === "\x02" ? el("b", "", x.replace(/[\x02\x03]/g, "")) : x));
+  return p;
+}
+
+function draw(d, req) {
+  // телефон ещё не привязан: искать и сканировать рано, нужен только код
+  $("find").hidden = d.ask === "num" && !d.rows.length;
+  $("shoot").classList.toggle("off", $("find").hidden);
+  const out = [], body = el("section"), blocks = d.text.split("\n\n");
+  let qty = d.qty, back = req.c === "m" || !d.rows.length ? "" : "m";
+  const send = c => go(d.key && c.startsWith(d.key) ? { c, q: qty } : { c });
+  if (blocks.length > 1 && /^(✅|⚠️|↩)/.test(blocks[0])) out.push(el("div", "note" + (blocks[0][0] === "✅" ? "" : " bad"), blocks.shift()));
+  for (const x of blocks.join("\n\n").split("\n"))
+    body.append(d.qty && x.startsWith("Количество:") ? stepper(d.qty, n => { qty = n; }) : line(x));
+  out.push(body);
+  if (d.ask) out.push(question(d.ask));
+  const list = el("section", "list");
+  for (const row of d.rows) {
+    const line = el("div", "row");
+    for (const [title, c, tone] of row) {
+      if (/^(◀ Назад|Отмена|Нет)$/.test(title)) back = c;
+      // поиск, сканер и меню здесь всегда на виду, «Стоп» нужен только чату, количество меняется прямо на экране
+      if (/^(◀ Назад|☰ Меню)$/.test(title) || /^(scan|find|off)$/.test(c) || d.qty && c === d.key + "qty") continue;
+      const b = el("button", tone);
+      b.onclick = () => send(c);
+      const m = title.match(/^(.*?)(?: — (\d+ шт\.)| \((\d+)\))?$/);      // число — отдельно, у правого края
+      if ((row.length === 1 || m[3]) && /^(i|e|s|k|q|ck|nm):?/.test(c) && title !== "Отмена") {
+        b.className = "";
+        b.append(m[1], el("span", "", m[2] || m[3] || "›"));
+        list.append(b);
+      } else {
+        b.append(title);
+        line.append(b);
+      }
+    }
+    if (line.children.length) out.push(line);
+  }
+  if (list.children.length) out.splice(out.indexOf(body) + 1, 0, list);
+  $("back").hidden = !back;
+  goBack = back ? () => send(back) : null;
+  $("back").onclick = goBack;
+  if (back && history.state !== "in") history.pushState("in", "");       // чтобы жест или кнопка «Назад» телефона не закрыли приложение
+  $("view").replaceChildren(...out);
+  scrollTo(0, 0);
+  const field = $("view").querySelector(".ask input");
+  if (field) field.focus();
+}
+
+// «− 5 +»: число меняется сразу, без обмена с сервером, и уходит вместе со следующей кнопкой.
+function stepper(now, set) {
+  const n = el("input"), less = el("button", "", "−"), more = el("button", "", "+");
+  n.value = now;
+  n.inputMode = "numeric";
+  n.setAttribute("aria-label", "Количество");
+  less.setAttribute("aria-label", "Меньше");
+  more.setAttribute("aria-label", "Больше");
+  const put = v => { v = Math.max(1, Math.min(99999, v || 1)); set(v); n.value = v; };
+  n.oninput = () => { const v = Number(n.value.replace(/\D/g, "")); if (v) set(Math.min(99999, v)); };
+  n.onchange = () => put(Number(n.value.replace(/\D/g, "")));
+  less.onclick = () => put(Number(n.value) - 1);
+  more.onclick = () => put(Number(n.value) + 1);
+  return el("div", "step", less, n, more);
+}
+
+function question(kind) {
+  const f = el("form", "ask"), n = el("input"), ok = el("button", "primary", "Готово");
+  n.setAttribute("aria-label", "Ответ");
+  n.autocomplete = "off";
+  if (kind === "num") n.inputMode = "numeric";
+  f.append(n, ok);
+  f.onsubmit = e => { e.preventDefault(); if (n.value.trim()) go({ t: n.value.trim() }); };
+  return f;
+}
+
+async function shoot() {
+  if (web) return shootHere();
+  let raw;
+  try {
+    raw = (await vkBridge.send("VKWebAppOpenCodeReader")).code_data;
+  } catch (e) {
+    // 4 — человек закрыл камеру сам: остаёмся на том же экране. Остальное — сканера здесь нет
+    return e && e.error_data && e.error_data.error_code === 4 ? undefined : shootHere();
+  }
+  if (raw) go({ t: "/start " + codeOf(raw).slice(0, 200) });
+}
+
+// Сканер самой страницы вместо сканера VK.
+function shootHere() {
+  const screen = on => {
+    $("box").hidden = !on;
+    $("leave").hidden = !on;
+    $("app").hidden = on;
+    document.body.className = on ? "" : "app";
+  };
+  take = code => { screen(false); go({ t: "/start " + code }); };
+  $("leave").onclick = () => { stopCamera(); screen(false); };
+  screen(true);
+  camera();
+}
+
+function warehouse() {
+  $("box").hidden = true;
+  $("app").hidden = false;
+  document.body.className = "app";
+  $("find").onsubmit = e => {
+    e.preventDefault();
+    $("q").blur();
+    if ($("q").value.trim()) go({ c: "find", t: $("q").value.trim() });
+  };
+  $("shoot").onclick = shoot;
+  // светлые часы и заряд на тёмном фоне; жест «назад» у iPhone. Где не поддерживается — не страшно
+  vkBridge.send("VKWebAppSetViewSettings", { status_bar_style: "light", action_bar_color: "#0f1117" }).catch(() => {});
+  vkBridge.send("VKWebAppSetSwipeSettings", { history: true }).catch(() => {});
+  addEventListener("popstate", () => {
+    if (busy) history.pushState("in", ""); else if (goBack) goBack();
+  });
+  for (const [event, on] of [["focusin", true], ["focusout", false]])
+    $("app").addEventListener(event, e => e.target.tagName === "INPUT" && $("app").classList.toggle("typing", on));
+  go({ c: "m" });
+}
+
 const code = (location.hash.match(/^#c=([\w-]{1,64})$/) || [])[1];
 if (code) {
   choose(code);
@@ -309,8 +563,12 @@ if (code) {
   if (TITLES[from] === "Telegram") telegram(); else camera();
 } else {
   $("again").onclick = scan;
+  $("file").onchange = photo;
   vkBridge.send("VKWebAppInit").catch(() => {});
-  if (sent) send(sent); else if (group) scan(); else install();
+  if (sent) send(sent);
+  else if (/-app$/.test(location.hash) || group && !/g\d/.test(location.hash)) warehouse();      // кнопка бота или меню сообщества
+  else if (group) scan();
+  else install();
 }
 </script>
 </body>
