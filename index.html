@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Сканер склада</title>
-<!-- HelpDesk 3.16.0. Одна страница без сервера, три дела:
+<!-- HelpDesk 3.16.2. Одна страница без сервера, три дела:
      1) единый QR-код (адрес#c=item15): человек выбирает мессенджер, и в нём открывается место хранения или товар;
      2) кнопка бота «Сканировать» (адрес?s=vk, tg, tgk или max): включает камеру и возвращает код в этот мессенджер;
      3) мини-приложение VK — весь склад на экранах: те же команды, что у бота (3.15.0). Сканеры бота и приложения друг от
@@ -340,18 +340,24 @@ const PAUSES = [500, 400, 500, 600, 800, 1000, 1300, 1700, 2200, 3000, 4000, 500
 const el = (tag, cls, ...kids) => { const x = document.createElement(tag); x.className = cls || ""; x.append(...kids); return x; };
 let ready = null, goBack = null, busy = false, alive = false;                                         // alive — сервер хоть раз ответил
 
+// 3.16.2: у VK бывает, что запрос остаётся без ответа вовсе. Ждём 8 секунд и показываем ошибку, а не вечную загрузку.
+const ask = (method, params) => Promise.race([vkBridge.send(method, params), new Promise((ok, no) =>
+  setTimeout(() => no({ error_type: "timeout", error_data: { error_reason: "VK не ответил за 8 секунд" } }), 8000))]);
+
 const newId = () => Math.random().toString(36).slice(2, 12);
 
 // «<», «>» и «&» — кодами: VK мог бы заменить их в значении.
 async function put(req) {
   await ready;
-  await vkBridge.send("VKWebAppStorageSet", { key: "q", value: JSON.stringify(req).replace(/[<>&]/g, c => "\\u00" + c.charCodeAt(0).toString(16)) });
+  await ask("VKWebAppStorageSet", { key: "q", value: JSON.stringify(req).replace(/[<>&]/g, c => "\\u00" + c.charCodeAt(0).toString(16)) });
 }
 
 async function reply(id) {
+  const end = Date.now() + 25000;
   for (const ms of PAUSES) {
+    if (Date.now() > end) break;
     await new Promise(ok => setTimeout(ok, ms));
-    const r = await vkBridge.send("VKWebAppStorageGet", { keys: PARTS }).catch(() => ({ keys: [] }));
+    const r = await ask("VKWebAppStorageGet", { keys: PARTS }).catch(() => ({ keys: [] }));
     // часть — «номер.всего.текст»; чужой номер — это ещё прошлый ответ
     const got = PARTS.map(k => ((r.keys.find(x => x.key === k) || {}).value || "").replace(/&quot;/g, '"').match(/^(\w+)\.(\d+)\.([^]*)$/));
     const all = got[0] && got[0][1] === id ? got.slice(0, got[0][2]) : [];
@@ -367,6 +373,7 @@ async function go(req) {
   $("app").classList.add("busy");
   const id = req.id = req.id || newId(), start = Date.now();
   let sentOk = false;
+  const slow = setTimeout(() => { $("time").textContent = "VK отвечает медленно, ждём…"; }, 4000);
   try {
     await put(req);
     sentOk = true;
@@ -377,6 +384,7 @@ async function go(req) {
   } catch (e) {
     trouble(req, sentOk, e);
   }
+  clearTimeout(slow);
   busy = false;
   $("app").classList.remove("busy");
 }
@@ -398,7 +406,8 @@ function trouble(req, sentOk, e) {
     el("p", "", !sentOk ? "Проверьте интернет и нажмите «Повторить». Не помогает — покажите администратору строку внизу экрана."
               : alive ? "Нажмите «Повторить»: если операция уже прошла, второй раз она не проведётся."
               : "Откройте приложение кнопкой «📱 Приложение» в чате с ботом: сервер отвечает только тем, кто пришёл оттуда. Не " +
-                "помогло — администратору стоит заглянуть в «Журнал бота» в менеджере сервера.")), el("div", "row", again, home));
+                "помогло — администратору стоит заглянуть в «Журнал бота» в менеджере сервера."),
+    el("p", "", "Склад работает и без приложения: закройте его и пишите боту в чат.")), el("div", "row", again, home));
   scrollTo(0, 0);
 }
 
