@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Сканер склада</title>
-<!-- HelpDesk 3.15.1. Одна страница без сервера, четыре дела:
+<!-- HelpDesk 3.15.2. Одна страница без сервера, четыре дела:
      1) единый QR-код (адрес#c=item15): человек выбирает мессенджер, и в нём открывается полка или товар;
      2) кнопка бота «Сканировать» (адрес?s=vk, tg, tgk или max): включает камеру и возвращает код в этот мессенджер;
      3) мини-приложение VK (адрес#g123, с кодом — #g123&c=item15): код уходит боту сам, без сообщения человека;
@@ -69,7 +69,7 @@
   #app .step input { flex:1; min-width:0; text-align:center; font-size:20px; font-weight:700; background:var(--bg) }
   .ask { display:flex; gap:8px; margin-bottom:12px } #app .ask input { flex:1; min-width:0 }
   #shoot.off, .typing #shoot { display:none }                      /* при вводе кнопка закрывала бы поле над клавиатурой */
-  #time { margin-top:14px; text-align:center; font-size:12px; color:var(--muted) }
+  #time { white-space:pre-line; margin-top:14px; text-align:center; font-size:12px; color:var(--muted) }
   #app #shoot { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:3;
                 padding:15px 28px; border-radius:28px; font-weight:600; color:#fff; background:var(--accent); box-shadow:0 6px 24px #0008; white-space:nowrap }
 </style>
@@ -423,14 +423,25 @@ function reason(e) {
 }
 
 function trouble(req, sentOk, e) {
-  $("time").textContent = sentOk ? "" : reason(e);
+  const why = sentOk ? "" : "Отправка запроса: " + reason(e);
+  $("time").textContent = why;
   const again = el("button", "primary", "Повторить"), home = el("button", "", "В меню"), add = el("button", "", "Добавить в сообщество");
   again.onclick = () => go(req);
   home.onclick = () => go({ c: "m" });
-  add.onclick = () => vkBridge.send("VKWebAppAddToCommunity").then(() => go(req)).catch(x => { $("time").textContent = reason(x); });
+  // первую причину не затираем: по одному снимку экрана должно быть видно и отправку, и добавление
+  add.onclick = () => vkBridge.send("VKWebAppAddToCommunity").then(x => {
+    if (Number(x.group_id) === group) return go(req);
+    $("time").textContent = why + "\nДобавлено в другое сообщество: " + x.group_id;
+  }).catch(x => {
+    const closed = x && x.error_data && x.error_data.error_code === 4;
+    $("time").textContent = why + "\nДобавление в сообщество: " + (closed ? "окно закрыто, сообщество не выбрано" : reason(x));
+  });
   $("view").replaceChildren(el("section", "", el("p", "", sentOk ? "Сервер склада не ответил" : "VK не передал запрос"),
     el("p", "", sentOk ? "Нажмите «Повторить»: если операция уже прошла, второй раз она не проведётся." +
                        (alive ? "" : " Администратору: проверьте, что бот включён, а в менеджере сервера вписан сервисный ключ приложения.")
+                       : /not enabled in the group/.test(why)
+                       ? "Администратору: в сообществе не включено событие мини-приложений. «Управление» → «Дополнительно» → «Работа с API» → " +
+                         "«Bots Long Poll API» → «Типы событий» → «Прочее»."
                        : "Проверьте интернет и нажмите «Повторить». Не помогает — покажите администратору строку внизу экрана.")),
     el("div", "row", again, home), sentOk || alive ? "" : el("div", "row", add));
   scrollTo(0, 0);
