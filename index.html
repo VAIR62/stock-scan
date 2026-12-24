@@ -185,6 +185,7 @@ function codeOf(raw) {
 // Отдать код боту от имени человека: так умеет только мини-приложение, добавленное в сообщество.
 async function send(code) {
   try {
+    await ready;
     await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: { code } });
     show("ok", "Готово", "Ответ уже в чате с ботом.", true, "https://vk.me/club" + group);
     if (!sent && !web) setTimeout(() => vkBridge.send("VKWebAppClose", { status: "success" }).catch(() => {}), 500);
@@ -377,7 +378,7 @@ function choose(code) {
 const PARTS = ["a0", "a1", "a2", "a3", "a4", "a5"];                            // столько частей пишет сервер (bot_net.APP_KEYS)
 const PAUSES = [500, 400, 500, 600, 800, 1000, 1300, 1700, 2200, 3000, 4000, 5000];      // когда заглядывать: VK даёт 1000 раз в час
 const el = (tag, cls, ...kids) => { const x = document.createElement(tag); x.className = cls || ""; x.append(...kids); return x; };
-let goBack = null, busy = false, alive = false;                                         // alive — сервер хоть раз ответил
+let ready = null, goBack = null, busy = false, alive = false;                                         // alive — сервер хоть раз ответил
 
 async function reply(id) {
   for (const ms of PAUSES) {
@@ -399,6 +400,7 @@ async function go(req) {
   const id = req.id = req.id || Math.random().toString(36).slice(2, 12), start = Date.now();
   let sentOk = false;
   try {
+    await ready;
     await vkBridge.send("VKWebAppSendPayload", { group_id: group, payload: req });
     sentOk = true;
     draw(await reply(id), req);
@@ -406,21 +408,31 @@ async function go(req) {
     if (req.c !== "find") $("q").value = "";
     $("time").textContent = "Ответ за " + ((Date.now() - start) / 1000).toFixed(1).replace(".", ",") + " с";
   } catch (e) {
-    trouble(req, sentOk);
+    trouble(req, sentOk, e);
   }
   busy = false;
   $("app").classList.remove("busy");
 }
 
-function trouble(req, sentOk) {
-  $("time").textContent = "";
-  const again = el("button", "primary", "Повторить"), home = el("button", "", "В меню");
+// Что ответил VK: код и текст его ошибки. Остальное не показываем: там бывают параметры запроса.
+function reason(e) {
+  const d = e && e.error_data || {}, x = d.error_reason && typeof d.error_reason === "object" ? d.error_reason : d;
+  const text = [x.error_msg, x.error_reason, x.error_description, d.error_description].find(t => typeof t === "string") || e && e.message || "без объяснения";
+  return "Код " + (x.error_code || d.error_code || "—") + ", " + text.slice(0, 160) + " · " + (e && e.error_type || "—") + " · " +
+    (new URLSearchParams(location.search).get("vk_platform") || "вне VK") + " · сообщество " + group;
+}
+
+function trouble(req, sentOk, e) {
+  $("time").textContent = sentOk ? "" : reason(e);
+  const again = el("button", "primary", "Повторить"), home = el("button", "", "В меню"), add = el("button", "", "Добавить в сообщество");
   again.onclick = () => go(req);
   home.onclick = () => go({ c: "m" });
+  add.onclick = () => vkBridge.send("VKWebAppAddToCommunity").then(() => go(req)).catch(x => { $("time").textContent = reason(x); });
   $("view").replaceChildren(el("section", "", el("p", "", sentOk ? "Сервер склада не ответил" : "VK не передал запрос"),
     el("p", "", sentOk ? "Нажмите «Повторить»: если операция уже прошла, второй раз она не проведётся." +
                        (alive ? "" : " Администратору: проверьте, что бот включён, а в менеджере сервера вписан сервисный ключ приложения.")
-                       : "Проверьте интернет. Если не помогает, приложение не добавлено в сообщество бота.")), el("div", "row", again, home));
+                       : "Проверьте интернет и нажмите «Повторить». Не помогает — покажите администратору строку внизу экрана.")),
+    el("div", "row", again, home), sentOk || alive ? "" : el("div", "row", add));
   scrollTo(0, 0);
 }
 
@@ -564,7 +576,8 @@ if (code) {
 } else {
   $("again").onclick = scan;
   $("file").onchange = photo;
-  vkBridge.send("VKWebAppInit").catch(() => {});
+  // запросы до конца подготовки VK может отклонить; не ответил за 2 секунды — пробуем так
+  ready = Promise.race([vkBridge.send("VKWebAppInit").catch(() => {}), new Promise(ok => setTimeout(ok, 2000))]);
   if (sent) send(sent);
   else if (/-app$/.test(location.hash) || group && !/g\d/.test(location.hash)) warehouse();      // кнопка бота или меню сообщества
   else if (group) scan();
